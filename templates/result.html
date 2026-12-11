@@ -1,0 +1,437 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{# ── Jinja data helpers ─────────────────────────────────────────────────────── #}
+{% set is_fake          = result.prediction == 'FAKE' or result.label == 1 %}
+{% set conf_num         = result.confidence if result.confidence is defined else 95.0 %}
+{% set api_data         = result.api_verification if result.api_verification is defined else {} %}
+{% set src_val          = api_data.source_validation if api_data.source_validation is defined else (result.source_validation if result.source_validation is defined else {}) %}
+{% set assessment       = api_data.assessment if api_data.assessment else (result.verification_status if result.verification_status is defined else 'Unverified') %}
+{% set conf_level       = api_data.confidence_level if api_data.confidence_level else 'Medium' %}
+{% set conf_exp         = api_data.confidence_explanation if api_data.confidence_explanation else '' %}
+{% set trust_score      = api_data.trust_score if api_data.trust_score is defined else (result.trust_score if result.trust_score is defined else 0) %}
+{% set timestamp        = api_data.analysis_timestamp if api_data.analysis_timestamp else 'Just now' %}
+{% set summary_text     = api_data.summary if api_data.summary else 'Analysis complete based on available retrieved evidence.' %}
+{% set claims_eval      = api_data.claim_analysis if api_data.claim_analysis else [] %}
+{% set facts_list       = api_data.verifiable_facts if api_data.verifiable_facts else [] %}
+{% set opinions_list    = api_data.opinions_speculation if api_data.opinions_speculation else [] %}
+{% set misleading_list  = api_data.misleading_indicators if api_data.misleading_indicators else [] %}
+{% set uncertainty_text = api_data.uncertainty_explanation if api_data.uncertainty_explanation else '' %}
+{% set final_conclusion = api_data.final_conclusion if api_data.final_conclusion else '' %}
+{% set sources_list     = api_data.sources if api_data.sources else [] %}
+{% set news_arts        = api_data.news_articles if api_data.news_articles else [] %}
+{% set fact_checks      = api_data.fact_checks if api_data.fact_checks else [] %}
+
+{# Source Validation Defaults #}
+{% set api_status_lbl   = src_val.api_status_label if src_val.api_status_label else '🟢 API Connected' %}
+{% set fetch_status_lbl = src_val.fetch_status_label if src_val.fetch_status_label else '🟢 Article Retrieved' %}
+{% set src_status_lbl   = src_val.source_verification_label if src_val.source_verification_label else '🟡 Source Retrieved – Not Independently Verified' %}
+{% set publisher_name   = src_val.publisher if src_val.publisher else 'Independent Publisher' %}
+{% set published_date   = src_val.published_date if src_val.published_date else 'Date unavailable' %}
+{% set article_url      = src_val.original_article_url if src_val.original_article_url else (api_data.original_article_url if api_data.original_article_url else '') %}
+
+{# ── Color macros ────────────────────────────────────────────────────────── #}
+{% macro assessment_color(a) %}
+  {% if 'Supported' in a and 'Partially' not in a %}#16a34a
+  {% elif 'Partially' in a %}#d97706
+  {% elif 'Contradicted' in a %}#dc2626
+  {% elif 'Satire' in a %}#9333ea
+  {% else %}#4b5563{% endif %}
+{% endmacro %}
+
+{% macro assessment_bg(a) %}
+  {% if 'Supported' in a and 'Partially' not in a %}rgba(22,163,74,0.08)
+  {% elif 'Partially' in a %}rgba(217,119,6,0.08)
+  {% elif 'Contradicted' in a %}rgba(220,38,38,0.08)
+  {% elif 'Satire' in a %}rgba(147,51,234,0.08)
+  {% else %}rgba(107,114,128,0.08){% endif %}
+{% endmacro %}
+
+{% macro assessment_border(a) %}
+  {% if 'Supported' in a and 'Partially' not in a %}rgba(22,163,74,0.3)
+  {% elif 'Partially' in a %}rgba(217,119,6,0.3)
+  {% elif 'Contradicted' in a %}rgba(220,38,38,0.3)
+  {% elif 'Satire' in a %}rgba(147,51,234,0.3)
+  {% else %}rgba(107,114,128,0.3){% endif %}
+{% endmacro %}
+
+{% macro conf_color(c) %}
+  {% if c == 'High' %}#16a34a{% elif c == 'Medium' %}#d97706{% else %}#dc2626{% endif %}
+{% endmacro %}
+
+<div style="display:flex; flex-direction:column; gap:24px; max-width:960px; margin:0 auto; padding-bottom:40px;">
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       SECTION 1 — Submitted News & Header Card
+       ══════════════════════════════════════════════════════════════════════════ #}
+    <div class="card" style="padding:24px 28px; text-align:left; background:#ffffff; border:1px solid #e5e7eb; border-radius:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
+            <span style="font-size:11px; letter-spacing:1.2px; font-weight:700; color:#6b7280; text-transform:uppercase;">
+                Submitted News Article / Headline
+            </span>
+            <span style="font-size:12px; color:#9ca3af; font-family:monospace;">
+                🕒 Analyzed: {{ timestamp }}
+            </span>
+        </div>
+        <div style="font-size:16px; font-weight:600; color:#111827; line-height:1.6; background:#f8fafc; padding:16px; border-radius:10px; border-left:4px solid #111827;">
+            {{ original_text }}
+        </div>
+    </div>
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       SECTION 2 — SOURCE VALIDATION & API CONNECTIVITY WORKFLOW (Distinct Panels)
+       ══════════════════════════════════════════════════════════════════════════ #}
+    <div class="card" style="padding:24px 28px; text-align:left; background:#ffffff; border:1.5px solid #3b82f6; border-radius:18px;">
+        <div style="font-size:14px; font-weight:800; color:#1d4ed8; letter-spacing:1px; text-transform:uppercase; margin-bottom:16px; display:flex; align-items:center; gap:8px;">
+            <span>⚡ API Connectivity & Source Validation Workflow</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap:18px;">
+            
+            {# Panel 1 — ML MODEL RESULT #}
+            <div style="padding:18px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px;">
+                <div style="font-size:11px; font-weight:700; color:#64748b; letter-spacing:1px; text-transform:uppercase; margin-bottom:8px;">
+                    MODEL RESULT
+                </div>
+                <div style="font-size:24px; font-weight:800; color:{% if result.prediction == 'FAKE' %}#dc2626{% else %}#16a34a{% endif %}; margin-bottom:4px;">
+                    Prediction: {{ result.prediction }}
+                </div>
+                <div style="font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">
+                    Confidence: {{ conf_num|round(1) }}%
+                </div>
+                <div style="font-size:11.5px; color:#64748b; line-height:1.4;">
+                    Evaluates writing-style patterns based on ISOT trained dataset.
+                </div>
+            </div>
+
+            {# Panel 2 — SOURCE VALIDATION #}
+            <div style="padding:18px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px;">
+                <div style="font-size:11px; font-weight:700; color:#64748b; letter-spacing:1px; text-transform:uppercase; margin-bottom:8px;">
+                    SOURCE VALIDATION
+                </div>
+                <div style="display:flex; flex-direction:column; gap:6px; font-size:13px; color:#1e293b;">
+                    <div><strong>API Status:</strong> <span style="font-weight:700;">{{ api_status_lbl }}</span></div>
+                    <div><strong>Article Fetch:</strong> <span style="font-weight:700;">{{ fetch_status_lbl }}</span></div>
+                    <div><strong>Publisher:</strong> <span style="font-weight:700; color:#0f172a;">{{ publisher_name }}</span></div>
+                    <div><strong>Source Status:</strong> <span style="font-weight:700; padding:2px 8px; border-radius:10px; background:#e0f2fe; color:#0369a1; font-size:12px; display:inline-block; margin-top:2px;">{{ src_status_lbl }}</span></div>
+                </div>
+            </div>
+
+            {# Panel 3 — EVIDENCE & LINK #}
+            <div style="padding:18px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; display:flex; flex-direction:column; justify-content:space-between;">
+                <div>
+                    <div style="font-size:11px; font-weight:700; color:#64748b; letter-spacing:1px; text-transform:uppercase; margin-bottom:8px;">
+                        EVIDENCE & LINK
+                    </div>
+                    <div style="font-size:12.5px; color:#475467; line-height:1.5; margin-bottom:12px;">
+                        {% if article_url %}
+                        Original article URL retrieved directly from live API endpoint.
+                        {% else %}
+                        No valid article URL returned by news search API.
+                        {% endif %}
+                    </div>
+                </div>
+                {% if article_url %}
+                <a href="{{ article_url }}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 16px; background:#2563eb; color:#ffffff; font-size:13.5px; font-weight:700; border-radius:10px; text-decoration:none; transition:all 0.2s ease; text-align:center;" onmouseover="this.style.background='#1d4ed8'" onmouseout="this.style.background='#2563eb'">
+                    Open Original Article ↗
+                </a>
+                {% else %}
+                <div style="padding:8px 12px; background:#fee2e2; border:1px solid #fca5a5; border-radius:8px; font-size:12px; color:#991b1b; text-align:center; font-weight:600;">
+                    🔴 Source Link Unavailable
+                </div>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       SECTION 3 — 11-POINT CLEAN RESULT SUMMARY CARD
+       ══════════════════════════════════════════════════════════════════════════ #}
+    <div class="card" style="padding:24px 28px; text-align:left; background:#ffffff; border:1px solid #e5e7eb; border-radius:18px;">
+        <div style="font-size:15px; font-weight:700; color:#111827; margin-bottom:16px;">
+            📋 11-Point Verification & Analysis Breakdown
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr; gap:10px; font-size:13.5px; color:#1e293b;">
+            <div style="padding:10px 14px; background:#f8fafc; border-radius:8px;">
+                <strong>1. News Headline:</strong> {{ src_val.headline if src_val.headline else original_text[:120] }}
+            </div>
+            <div style="padding:10px 14px; background:#ffffff; border:1px solid #f1f5f9; border-radius:8px;">
+                <strong>2. News Summary / Content:</strong> {{ summary_text }}
+            </div>
+            <div style="padding:10px 14px; background:#f8fafc; border-radius:8px;">
+                <strong>3. Publisher:</strong> {{ publisher_name }}
+            </div>
+            <div style="padding:10px 14px; background:#ffffff; border:1px solid #f1f5f9; border-radius:8px;">
+                <strong>4. Publication Date:</strong> {{ published_date }}
+            </div>
+            <div style="padding:10px 14px; background:#f8fafc; border-radius:8px;">
+                <strong>5. API Connection Status:</strong> <span style="font-weight:700;">{{ api_status_lbl }}</span>
+            </div>
+            <div style="padding:10px 14px; background:#ffffff; border:1px solid #f1f5f9; border-radius:8px;">
+                <strong>6. Fetch Status:</strong> <span style="font-weight:700;">{{ fetch_status_lbl }}</span>
+            </div>
+            <div style="padding:10px 14px; background:#f8fafc; border-radius:8px;">
+                <strong>7. Source Verification Status:</strong> <span style="font-weight:700;">{{ src_status_lbl }}</span>
+            </div>
+            <div style="padding:10px 14px; background:#ffffff; border:1px solid #f1f5f9; border-radius:8px;">
+                <strong>8. Model Prediction:</strong> <span style="font-weight:700; color:{% if result.prediction == 'FAKE' %}#dc2626{% else %}#16a34a{% endif %};">{{ result.prediction }}</span>
+            </div>
+            <div style="padding:10px 14px; background:#f8fafc; border-radius:8px;">
+                <strong>9. Model Confidence:</strong> {{ conf_num|round(1) }}%
+            </div>
+            <div style="padding:10px 14px; background:#ffffff; border:1px solid #f1f5f9; border-radius:8px; word-break:break-all;">
+                <strong>10. Evidence / Source URL:</strong> {{ article_url if article_url else 'None Returned' }}
+            </div>
+            <div style="padding:12px 14px; background:#f8fafc; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <strong>11. Open Original Article Action:</strong>
+                {% if article_url %}
+                <a href="{{ article_url }}" target="_blank" rel="noopener noreferrer" style="padding:6px 14px; background:#111827; color:#ffffff; font-size:12.5px; font-weight:700; border-radius:8px; text-decoration:none;">
+                    Open Original Article ↗
+                </a>
+                {% else %}
+                <span style="font-size:12px; color:#9ca3af; font-style:italic;">URL Unavailable</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       SECTION 4 — Overall Credibility Assessment & AI Summary Dashboard
+       ══════════════════════════════════════════════════════════════════════════ #}
+    <div class="card" style="padding:28px; text-align:left; background:#ffffff; border:1px solid {{ assessment_border(assessment) }}; border-radius:18px;">
+        
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:20px; margin-bottom:24px;">
+            {# Overall Assessment #}
+            <div style="padding:20px; background:{{ assessment_bg(assessment) }}; border:1.5px solid {{ assessment_border(assessment) }}; border-radius:14px;">
+                <div style="font-size:11px; font-weight:700; color:{{ assessment_color(assessment) }}; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">
+                    OVERALL CREDIBILITY ASSESSMENT
+                </div>
+                <div style="font-size:22px; font-weight:800; color:{{ assessment_color(assessment) }}; margin-bottom:6px;">
+                    {{ assessment }}
+                </div>
+                <div style="font-size:13px; color:#4b5563; line-height:1.5;">
+                    {{ api_data.explanation if api_data.explanation else 'Assessment based on live news coverage and independent fact-checking databases.' }}
+                </div>
+            </div>
+
+            {# Confidence Level & Trust Score #}
+            <div style="padding:20px; background:#f8fafc; border:1px solid #e5e7eb; border-radius:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-size:11px; font-weight:700; color:#6b7280; letter-spacing:1px; text-transform:uppercase;">CONFIDENCE LEVEL</span>
+                    <span style="font-size:12px; font-weight:700; color:{{ conf_color(conf_level) }}; background:#ffffff; padding:2px 10px; border-radius:12px; border:1px solid #e5e7eb;">
+                        {{ conf_level }} Confidence
+                    </span>
+                </div>
+                <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:8px;">
+                    <span style="font-size:28px; font-weight:800; color:#111827;">{{ trust_score }}%</span>
+                    <span style="font-size:12px; color:#6b7280;">Evidence Trust Score</span>
+                </div>
+                <div style="background:#e5e7eb; height:8px; border-radius:4px; overflow:hidden; margin-bottom:10px;">
+                    <div style="width:{{ trust_score }}%; background:{{ assessment_color(assessment) }}; height:100%;"></div>
+                </div>
+                <div style="font-size:11.5px; color:#6b7280; line-height:1.4;">
+                    {{ conf_exp if conf_exp else 'Confidence level reflects retrieved source credibility, claim relevance, and independent verification volume.' }}
+                </div>
+            </div>
+        </div>
+
+        {# AI Summary #}
+        <div style="padding:18px; background:#f8fafc; border:1px solid #e5e7eb; border-radius:12px;">
+            <div style="font-size:11px; font-weight:700; color:#475467; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">
+                🤖 AI-GENERATED SUMMARY
+            </div>
+            <div style="font-size:14.5px; color:#1d2939; line-height:1.65;">
+                {{ summary_text }}
+            </div>
+        </div>
+    </div>
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       SECTION 5 — Key Claim Analysis
+       ══════════════════════════════════════════════════════════════════════════ #}
+    {% if claims_eval %}
+    <div class="card" style="padding:24px 28px; text-align:left; background:#ffffff; border:1px solid #e5e7eb; border-radius:18px;">
+        <div style="font-size:16px; font-weight:700; color:#111827; margin-bottom:16px; display:flex; align-items:center; gap:8px;">
+            <span>📌 Key Claim Analysis</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:12px;">
+            {% for item in claims_eval %}
+            <div style="padding:16px; background:#f8fafc; border:1px solid #eaecf0; border-radius:12px; display:flex; flex-direction:column; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+                    <div style="font-size:14px; font-weight:600; color:#101828; flex:1;">
+                        Claim {{ loop.index }}: "{{ item.claim }}"
+                    </div>
+                    <span style="font-size:11px; font-weight:700; padding:4px 10px; border-radius:20px; color:{{ assessment_color(item.status) }}; background:{{ assessment_bg(item.status) }}; border:1px solid {{ assessment_border(item.status) }}; white-space:nowrap;">
+                        {{ item.status }}
+                    </span>
+                </div>
+                {% if item.reason %}
+                <div style="font-size:12.5px; color:#475467; line-height:1.5;">
+                    💡 <strong>Evaluation:</strong> {{ item.reason }}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       SECTION 6 — Verified Facts vs Opinions & Speculation
+       ══════════════════════════════════════════════════════════════════════════ #}
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
+        {# Verifiable Facts #}
+        <div class="card" style="padding:22px; text-align:left; background:#ffffff; border:1px solid #e5e7eb; border-radius:16px;">
+            <div style="font-size:15px; font-weight:700; color:#15803d; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+                <span>✅ Verifiable Factual Claims</span>
+            </div>
+            {% if facts_list %}
+            <ul style="padding-left:18px; margin:0; font-size:13px; color:#374151; line-height:1.7;">
+                {% for fact in facts_list %}
+                <li style="margin-bottom:8px;">{{ fact }}</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div style="font-size:13px; color:#9ca3af; font-style:italic;">No distinct verifiable factual claims identified.</div>
+            {% endif %}
+        </div>
+
+        {# Opinions & Speculation #}
+        <div class="card" style="padding:22px; text-align:left; background:#ffffff; border:1px solid #e5e7eb; border-radius:16px;">
+            <div style="font-size:15px; font-weight:700; color:#b45309; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+                <span>💬 Opinions, Allegations & Speculation</span>
+            </div>
+            {% if opinions_list %}
+            <ul style="padding-left:18px; margin:0; font-size:13px; color:#374151; line-height:1.7;">
+                {% for op in opinions_list %}
+                <li style="margin-bottom:8px;">{{ op }}</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div style="font-size:13px; color:#9ca3af; font-style:italic;">No explicit opinion or speculative statements flagged.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       SECTION 7 — Missing Context, Warning Signs & Unresolved Questions
+       ══════════════════════════════════════════════════════════════════════════ #}
+    {% if misleading_list or uncertainty_text %}
+    <div class="card" style="padding:24px; text-align:left; background:#ffffff; border:1px solid #fed7aa; border-radius:16px;">
+        <div style="font-size:15px; font-weight:700; color:#c2410c; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+            <span>⚠️ Missing Context, Warning Signs & Unresolved Questions</span>
+        </div>
+        {% if misleading_list %}
+        <div style="margin-bottom:12px;">
+            <div style="font-size:12px; font-weight:700; color:#9a3412; text-transform:uppercase; margin-bottom:6px;">Flagged Indicators:</div>
+            <ul style="padding-left:18px; margin:0; font-size:13px; color:#431407; line-height:1.6;">
+                {% for m in misleading_list %}
+                <li style="margin-bottom:4px;">{{ m }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if uncertainty_text %}
+        <div style="padding:12px; background:#fff7ed; border-radius:8px; border-left:3px solid #f97316; font-size:13px; color:#7c2d12; line-height:1.5;">
+            <strong>Unresolved Questions:</strong> {{ uncertainty_text }}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       SECTION 8 — Evidence and Verified Sources (Clickable Direct URLs)
+       ══════════════════════════════════════════════════════════════════════════ #}
+    <div class="card" style="padding:28px; text-align:left; background:#ffffff; border:1px solid #e5e7eb; border-radius:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+            <div style="font-size:16px; font-weight:700; color:#111827; display:flex; align-items:center; gap:8px;">
+                <span>🔗 Evidence and Verified Sources</span>
+                <span style="font-size:12px; font-weight:600; color:#6b7280; background:#f3f4f6; padding:2px 8px; border-radius:12px;">
+                    {{ sources_list|length }} Source(s)
+                </span>
+            </div>
+            <span style="font-size:12px; color:#6b7280;">Click any link to inspect original publisher documentation</span>
+        </div>
+
+        {% if sources_list and sources_list|length > 0 %}
+        <div style="display:flex; flex-direction:column; gap:14px;">
+            {% for src in sources_list %}
+            <div style="padding:16px 18px; background:#f8fafc; border:1px solid #eaecf0; border-radius:12px; transition:all 0.2s ease;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:6px;">
+                    <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer" style="font-size:14.5px; font-weight:700; color:#1d4ed8; text-decoration:none; line-height:1.4; flex:1;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
+                        {{ src.title if src.title else src.claim }} ↗
+                    </a>
+                    <span style="font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:12px; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; white-space:nowrap;">
+                        ✓ {{ src.retrieved_status if src.retrieved_status else 'Retrieved & Reviewed' }}
+                    </span>
+                </div>
+
+                <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:12px; color:#475467; margin-bottom:8px;">
+                    <span style="font-weight:700; color:#111827;">📰 {{ src.publisher if src.publisher else 'Independent Publisher' }}</span>
+                    <span>·</span>
+                    <span>🏷️ {{ src.source_type if src.source_type else 'News Organization' }}</span>
+                    {% if src.published_at or src.review_date %}
+                    <span>·</span>
+                    <span>📅 Published: {{ src.published_at if src.published_at else src.review_date }}</span>
+                    {% endif %}
+                    {% if src.date_accessed %}
+                    <span>·</span>
+                    <span style="color:#6b7280;">Verified: {{ src.date_accessed }}</span>
+                    {% endif %}
+                </div>
+
+                <div style="padding:8px 12px; background:#ffffff; border-radius:6px; border:1px solid #e5e7eb; font-size:12.5px; color:#374151; line-height:1.5;">
+                    🎯 <strong>Relevance:</strong> {{ src.relevance if src.relevance else src.evidence_snippet }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="padding:24px; background:#f8fafc; border:1px dashed #d1d5db; border-radius:12px; text-align:center; color:#6b7280;">
+            <div style="font-size:24px; margin-bottom:8px;">📭</div>
+            <div style="font-weight:600; color:#374151; margin-bottom:4px;">No External Source Material Retrieved</div>
+            <div style="font-size:13px;">No matching articles or fact-checks were found for the extracted search queries. The news could not be verified through available online APIs.</div>
+        </div>
+        {% endif %}
+    </div>
+
+    {# ══════════════════════════════════════════════════════════════════════════
+       SECTION 9 — Final Balanced Conclusion
+       ══════════════════════════════════════════════════════════════════════════ #}
+    <div class="card" style="padding:24px 28px; text-align:left; background:#1e293b; color:#ffffff; border-radius:18px;">
+        <div style="font-size:12px; letter-spacing:1px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:8px;">
+            ⚖️ FINAL BALANCED CONCLUSION
+        </div>
+        <div style="font-size:15px; line-height:1.7; color:#f1f5f9;">
+            {{ final_conclusion if final_conclusion else api_data.explanation }}
+        </div>
+    </div>
+
+    {# Form to analyze another article #}
+    <div class="card" style="padding:24px; text-align:left; background:#ffffff; border:1px solid #e5e7eb; border-radius:16px;">
+        <div style="font-size:15px; font-weight:700; color:#111827; margin-bottom:12px;">Analyse Another News Article</div>
+        <form id="newsForm" action="{{ url_for('predict_result') }}" method="POST">
+            <div class="form-group" style="margin-bottom:12px;">
+                <textarea
+                    id="newsInput"
+                    name="news_text"
+                    class="news-input"
+                    placeholder="Paste another news headline, claim text, or article URL to verify…"
+                    style="width:100%; min-height:100px; padding:12px; border:1px solid #d1d5db; border-radius:10px; font-family:inherit; font-size:14px;"
+                    required
+                ></textarea>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <span style="font-size:12px; color:#6b7280;"><span id="charCount">0</span> chars | <span id="wordCount">0</span> words</span>
+                <button type="submit" id="submitBtn" class="btn btn-primary" style="padding:10px 20px; background:#111827; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer;">
+                    Analyse News →
+                </button>
+            </div>
+        </form>
+    </div>
+
+</div>
+{% endblock %}

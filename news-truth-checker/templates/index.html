@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>News Truth Checker — Evidence-Based Verification</title>
+    <meta name="description" content="Verify news claims using real internet search evidence. Evidence-based AI analysis with confidence scores.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="page-wrapper">
+        <main class="card" id="main-card">
+
+            <!-- Header -->
+            <div class="app-header">
+                <h1 class="app-title">NEWS TRUTH CHECKER</h1>
+                <p class="app-subtitle">
+                    Paste a news claim below. The system searches the internet for real evidence,
+                    then uses AI to analyze what was found — never just its memory.
+                </p>
+                <div class="pipeline-badges">
+                    <span class="badge">🔍 Internet Search</span>
+                    <span class="badge-arrow">→</span>
+                    <span class="badge">📄 Evidence Collection</span>
+                    <span class="badge-arrow">→</span>
+                    <span class="badge">🤖 AI Analysis</span>
+                    <span class="badge-arrow">→</span>
+                    <span class="badge">✓ Verdict</span>
+                </div>
+            </div>
+
+            <!-- Input Form -->
+            <form id="news-form" onsubmit="return false;">
+                <textarea
+                    id="news-text"
+                    placeholder="Paste news claim, headline, article text, or social media post here..."
+                    rows="7"
+                    maxlength="8000"
+                    required></textarea>
+
+                <button type="submit" id="analyze-btn" class="btn-analyze">
+                    ANALYZE NEWS
+                </button>
+            </form>
+
+            <!-- Loading State -->
+            <div id="loading-area" class="loading-area hidden">
+                <div class="spinner"></div>
+            </div>
+
+            <!-- Result Area -->
+            <div id="result-area" class="result-area hidden">
+
+                <!-- Verdict Banner -->
+                <div id="verdict-banner" class="verdict-banner">
+                    <div class="verdict-left">
+                        <span class="verdict-icon-big" id="verdict-icon">✓</span>
+                        <div>
+                            <div class="verdict-label" id="verdict-label">VERIFIED TRUE</div>
+                            <div class="verdict-sub" id="verdict-sub">STRONG EVIDENCE SUPPORTS THIS CLAIM</div>
+                        </div>
+                    </div>
+                    <div class="verdict-right">
+                        <div class="confidence-ring" id="confidence-ring">
+                            <svg viewBox="0 0 44 44" class="ring-svg">
+                                <circle class="ring-bg" cx="22" cy="22" r="18"/>
+                                <circle class="ring-fill" id="ring-fill" cx="22" cy="22" r="18"
+                                    stroke-dasharray="113.1"
+                                    stroke-dashoffset="113.1"/>
+                            </svg>
+                            <span class="confidence-value" id="confidence-value">0%</span>
+                        </div>
+                        <div class="confidence-label">CONFIDENCE</div>
+                    </div>
+                </div>
+
+                <!-- Message -->
+                <p class="verdict-message" id="verdict-message"></p>
+
+                <!-- Breaking News Badge -->
+                <div id="breaking-badge" class="breaking-badge hidden">
+                    ⚡ BREAKING / DEVELOPING STORY — Evidence may be incomplete
+                </div>
+
+                <!-- Evidence Section -->
+                <div class="section" id="evidence-section">
+                    <div class="section-title">EVIDENCE FOUND ONLINE</div>
+                    <div class="evidence-text" id="evidence-summary"></div>
+
+                    <!-- Supporting Points -->
+                    <div id="supporting-section" class="points-section hidden">
+                        <div class="points-label supporting-label">✓ SUPPORTING EVIDENCE</div>
+                        <ul class="points-list" id="supporting-list"></ul>
+                    </div>
+
+                    <!-- Contradicting Points -->
+                    <div id="contradicting-section" class="points-section hidden">
+                        <div class="points-label contradicting-label">✗ CONTRADICTING EVIDENCE</div>
+                        <ul class="points-list" id="contradicting-list"></ul>
+                    </div>
+                </div>
+
+                <!-- Sources -->
+                <div class="section" id="sources-section">
+                    <div class="section-title">SOURCES CHECKED <span class="source-count-badge" id="source-count-badge">0</span></div>
+                    <div id="sources-list"></div>
+                </div>
+
+                <!-- Date Assessment -->
+                <div class="section" id="date-section">
+                    <div class="section-title">DATE ASSESSMENT</div>
+                    <div class="meta-text" id="date-assessment"></div>
+                </div>
+
+                <!-- Caveats -->
+                <div class="section caveat-section" id="caveat-section">
+                    <div class="caveat-text" id="caveat-text"></div>
+                </div>
+
+                <!-- Search Stats -->
+                <div class="search-stats" id="search-stats">
+                    <span class="stat-pill" id="stat-results"></span>
+                    <span class="stat-pill" id="stat-primary"></span>
+                </div>
+
+                <!-- Try Again -->
+                <button class="btn-try-again" id="try-again-btn">
+                    ANALYZE ANOTHER CLAIM
+                </button>
+            </div>
+
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

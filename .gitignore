@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.env
+models/best_model.joblib
+models/tfidf_vectorizer.joblib
+models/model_metadata.joblib
+scratch/
+news-truth-checker/ddg_debug.html
+

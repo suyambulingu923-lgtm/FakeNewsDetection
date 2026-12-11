@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% block title %}TruthGuard — Model Performance{% endblock %}
+
+{% block content %}
+
+<div style="background:var(--gradient-dark);padding:3rem 0 2rem;">
+    <div class="container text-center fade-in-up">
+        <i class="fa-solid fa-chart-line fa-3x text-white opacity-75 mb-3"></i>
+        <h1 class="fw-bold text-white mb-2" style="font-family:var(--font-display);">Model Performance</h1>
+        <p style="color:rgba(255,255,255,0.6);max-width:520px;margin:0 auto;">
+            Metrics for all 5 ML models trained on ISOT dataset (44,898 articles). Based on Mogre (2026), AJOSR.
+        </p>
+    </div>
+</div>
+
+<div class="container" style="padding:3rem 1rem 5rem;">
+
+    {% if not model_loaded %}
+    <div class="text-center py-5 fade-in-up">
+        <div style="width:100px;height:100px;background:rgba(239,68,68,0.1);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1.5rem;">
+            <i class="fa-solid fa-triangle-exclamation fa-3x" style="color:var(--brand-danger);"></i>
+        </div>
+        <h3 class="fw-bold mb-2">Model Not Trained Yet</h3>
+        <p class="text-secondary mb-4">Run the training pipeline to see performance metrics and charts.</p>
+        <div style="background:var(--bg-surface);border:1px solid var(--border-color);border-radius:var(--radius-lg);padding:1rem 2rem;display:inline-block;font-family:monospace;color:var(--brand-primary);">
+            python train_model.py
+        </div>
+    </div>
+
+    {% else %}
+
+    <!-- Stat Cards -->
+    <div class="row g-4 mb-5 fade-in-up">
+        <div class="col-md-3 col-sm-6">
+            <div class="metric-stat-card indigo">
+                <i class="fa-solid fa-trophy fa-2x mb-3" style="color:var(--brand-primary);opacity:0.7;"></i>
+                <div class="small text-secondary mb-1" style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Best Model</div>
+                <div class="metric-stat-value" style="font-size:1.25rem;color:var(--brand-primary);">{{ metadata.best_model_name }}</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="metric-stat-card emerald">
+                <i class="fa-solid fa-bullseye fa-2x mb-3" style="color:var(--brand-success);opacity:0.7;"></i>
+                <div class="small text-secondary mb-1" style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">F1 Score</div>
+                <div class="metric-stat-value" style="color:var(--brand-success);">{{ (metadata.f1_score * 100)|round(2) }}%</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="metric-stat-card sky">
+                <i class="fa-solid fa-database fa-2x mb-3" style="color:var(--brand-secondary);opacity:0.7;"></i>
+                <div class="small text-secondary mb-1" style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Train Samples</div>
+                <div class="metric-stat-value" style="color:var(--brand-secondary);">{{ "{:,}".format(metadata.total_train_samples) }}</div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="metric-stat-card amber">
+                <i class="fa-solid fa-stopwatch fa-2x mb-3" style="color:var(--brand-accent);opacity:0.7;"></i>
+                <div class="small text-secondary mb-1" style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Train Time</div>
+                <div class="metric-stat-value" style="color:var(--brand-accent);">{{ metadata.train_time|round(1) }}s</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Metrics Table -->
+    <div class="card-premium mb-5 fade-in-up">
+        <div class="p-4 border-bottom d-flex align-items-center gap-2" style="border-color:var(--border-color)!important;">
+            <i class="fa-solid fa-table" style="color:var(--brand-primary);"></i>
+            <h5 class="fw-bold mb-0" style="font-family:var(--font-display);">All 5 Models — Performance Metrics</h5>
+            <span class="ms-auto small text-secondary">ISOT &middot; 80/20 split &middot; {{ metadata.cv_folds|default(5) }}-fold CV</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table mb-0 table-custom">
+                <thead>
+                    <tr>
+                        <th>Algorithm</th>
+                        <th class="text-center">Accuracy</th>
+                        <th class="text-center">Precision</th>
+                        <th class="text-center">Recall</th>
+                        <th class="text-center" style="background:rgba(79,70,229,0.05);color:var(--brand-primary);">F1 Score</th>
+                        <th class="text-center">ROC-AUC</th>
+                        <th class="text-center">CV F1</th>
+                        <th class="text-center">Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for name, scores in metadata.all_results.items() %}
+                    <tr {% if name == metadata.best_model_name %}style="background:rgba(79,70,229,0.04);"{% endif %}>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                {% if name == metadata.best_model_name %}
+                                <i class="fa-solid fa-trophy" style="color:var(--brand-accent);"></i>
+                                {% else %}
+                                <i class="fa-solid fa-robot text-secondary opacity-40"></i>
+                                {% endif %}
+                                <span class="fw-semibold">{{ name }}</span>
+                                {% if name == metadata.best_model_name %}
+                                <span style="background:var(--gradient-primary);color:#fff;padding:0.1rem 0.55rem;border-radius:99px;font-size:0.68rem;font-weight:700;">Best</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="text-center fw-semibold">{{ (scores.accuracy*100)|round(2) }}%</td>
+                        <td class="text-center">{{ (scores.precision*100)|round(2) }}%</td>
+                        <td class="text-center">{{ (scores.recall*100)|round(2) }}%</td>
+                        <td class="text-center fw-bold" style="color:var(--brand-primary);background:rgba(79,70,229,0.03);">{{ (scores.f1_score*100)|round(2) }}%</td>
+                        <td class="text-center">{% if scores.roc_auc %}{{ scores.roc_auc|round(4) }}{% else %}<span class="text-secondary">N/A</span>{% endif %}</td>
+                        <td class="text-center">{% if scores.cv_mean_f1 is defined and scores.cv_mean_f1 %}{{ (scores.cv_mean_f1*100)|round(1) }}%{% else %}<span class="text-secondary">—</span>{% endif %}</td>
+                        <td class="text-center">{{ scores.train_time|round(1) }}s</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Charts Row 1 -->
+    <div class="row g-4 mb-4 fade-in-up">
+        <div class="col-lg-6">
+            <div class="card-premium h-100">
+                <div class="p-4 border-bottom d-flex align-items-center gap-2" style="border-color:var(--border-color)!important;">
+                    <i class="fa-solid fa-chart-column" style="color:var(--brand-primary);"></i>
+                    <h6 class="fw-bold mb-0">Model Comparison</h6>
+                </div>
+                <div style="background:var(--bg-surface-2);border-radius:0 0 var(--radius-xl) var(--radius-xl);overflow:hidden;">
+                    <img src="{{ url_for('static', filename='images/model_comparison.png') }}" class="img-fluid w-100"
+                         alt="Model Comparison" onerror="this.parentElement.innerHTML='<div class=\'p-5 text-center text-secondary small\'><i class=\'fa-solid fa-image-slash fa-2x mb-2 opacity-25 d-block\'></i>Run train_model.py to generate chart</div>'">
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card-premium h-100">
+                <div class="p-4 border-bottom d-flex align-items-center gap-2" style="border-color:var(--border-color)!important;">
+                    <i class="fa-solid fa-chart-area" style="color:var(--brand-success);"></i>
+                    <h6 class="fw-bold mb-0">ROC Curves — All 5 Models</h6>
+                    <span class="ms-auto badge text-secondary" style="background:var(--bg-surface-2);border:1px solid var(--border-color);font-size:0.7rem;">Paper Requirement</span>
+                </div>
+                <div style="background:var(--bg-surface-2);border-radius:0 0 var(--radius-xl) var(--radius-xl);overflow:hidden;">
+                    <img src="{{ url_for('static', filename='images/roc_curves.png') }}" class="img-fluid w-100"
+                         alt="ROC Curves" onerror="this.parentElement.innerHTML='<div class=\'p-5 text-center text-secondary small\'><i class=\'fa-solid fa-image-slash fa-2x mb-2 opacity-25 d-block\'></i>Run train_model.py to generate chart</div>'">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confusion Matrices -->
+    <div class="card-premium mb-4 fade-in-up">
+        <div class="p-4 border-bottom d-flex align-items-center gap-2" style="border-color:var(--border-color)!important;">
+            <i class="fa-solid fa-border-all" style="color:var(--brand-accent);"></i>
+            <h6 class="fw-bold mb-0">Confusion Matrices — All 5 Models</h6>
+        </div>
+        <div style="background:var(--bg-surface-2);border-radius:0 0 var(--radius-xl) var(--radius-xl);overflow:hidden;">
+            <img src="{{ url_for('static', filename='images/confusion_matrices.png') }}" class="img-fluid w-100"
+                 alt="Confusion Matrices" onerror="this.parentElement.innerHTML='<div class=\'p-5 text-center text-secondary small\'><i class=\'fa-solid fa-image-slash fa-2x mb-2 opacity-25 d-block\'></i>Run train_model.py to generate chart</div>'">
+        </div>
+    </div>
+
+    <!-- Charts Row 2 -->
+    <div class="row g-4 mb-4 fade-in-up">
+        <div class="col-md-6">
+            <div class="card-premium">
+                <div class="p-4 border-bottom d-flex align-items-center gap-2" style="border-color:var(--border-color)!important;">
+                    <i class="fa-solid fa-chart-pie" style="color:var(--brand-primary);"></i>
+                    <h6 class="fw-bold mb-0">Dataset Distribution</h6>
+                </div>
+                <div style="background:var(--bg-surface-2);border-radius:0 0 var(--radius-xl) var(--radius-xl);overflow:hidden;">
+                    <img src="{{ url_for('static', filename='images/dataset_distribution.png') }}" class="img-fluid w-100"
+                         alt="Dataset Distribution" onerror="this.parentElement.innerHTML='<div class=\'p-5 text-center text-secondary small\'><i class=\'fa-solid fa-image-slash fa-2x mb-2 opacity-25 d-block\'></i>Run train_model.py</div>'">
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card-premium">
+                <div class="p-4 border-bottom d-flex align-items-center gap-2" style="border-color:var(--border-color)!important;">
+                    <i class="fa-solid fa-ranking-star" style="color:var(--brand-secondary);"></i>
+                    <h6 class="fw-bold mb-0">Top Word Frequencies</h6>
+                </div>
+                <div style="background:var(--bg-surface-2);border-radius:0 0 var(--radius-xl) var(--radius-xl);overflow:hidden;">
+                    <img src="{{ url_for('static', filename='images/word_frequency.png') }}" class="img-fluid w-100"
+                         alt="Word Frequency" onerror="this.parentElement.innerHTML='<div class=\'p-5 text-center text-secondary small\'><i class=\'fa-solid fa-image-slash fa-2x mb-2 opacity-25 d-block\'></i>Run train_model.py</div>'">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TF-IDF Config -->
+    <div class="card-premium p-4 fade-in-up">
+        <h6 class="fw-bold mb-3" style="font-family:var(--font-display);">
+            <i class="fa-solid fa-gears me-2" style="color:var(--brand-primary);"></i>TF-IDF Configuration
+        </h6>
+        <div class="row g-3">
+            <div class="col-sm-6 col-md-3">
+                <div style="background:var(--bg-surface-2);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:1rem;text-align:center;">
+                    <div class="small text-secondary mb-1">Max Features</div>
+                    <div class="fw-bold" style="font-size:1.25rem;font-family:var(--font-display);color:var(--brand-primary);">{{ metadata.tfidf_max_features }}</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div style="background:var(--bg-surface-2);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:1rem;text-align:center;">
+                    <div class="small text-secondary mb-1">N-Gram Range</div>
+                    <div class="fw-bold" style="font-size:1.25rem;font-family:var(--font-display);color:var(--brand-primary);">({{ metadata.tfidf_ngram_range[0] }},{{ metadata.tfidf_ngram_range[1] }})</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div style="background:var(--bg-surface-2);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:1rem;text-align:center;">
+                    <div class="small text-secondary mb-1">Train / Test Split</div>
+                    <div class="fw-bold" style="font-size:1.25rem;font-family:var(--font-display);color:var(--brand-primary);">80% / 20%</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div style="background:var(--bg-surface-2);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:1rem;text-align:center;">
+                    <div class="small text-secondary mb-1">Test Samples</div>
+                    <div class="fw-bold" style="font-size:1.25rem;font-family:var(--font-display);color:var(--brand-primary);">{{ "{:,}".format(metadata.total_test_samples) }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% endif %}
+</div>
+
+{% endblock %}

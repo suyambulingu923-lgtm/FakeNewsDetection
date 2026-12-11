@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>News Analyzer - ML News Verification</title>
+    <meta name="description"
+        content="Verify news headlines, articles, and claims against trusted sources using Machine Learning and factual evidence.">
+
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+
+    <!-- Design System CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ range(1, 100000) | random }}">
+</head>
+
+<body>
+
+    <!-- Airbnb-Style Header Navigation -->
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="/" class="brand">
+                <span class="brand-name">News Analyzer</span>
+            </a>
+            <div class="header-actions">
+                <span class="status-badge">
+                    <span class="status-dot"></span> Live Verification
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Application Container -->
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Airbnb-Style Minimal Footer -->
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <p>© News Analyzer • Machine Learning & Factual Evidence</p>
+        </div>
+    </footer>
+
+    <!-- Client JavaScript -->
+    <script src="{{ url_for('static', filename='js/main.js') }}?v={{ range(1, 100000) | random }}"></script>
+</body>
+
+</html>

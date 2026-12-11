@@ -1,0 +1,294 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- ─── Page Header ──────────────────────────────────────────────────────── -->
+<div class="section-header">
+    <h1 class="section-title">🔌 API Status Dashboard</h1>
+    <p class="section-subtitle">Live connectivity check for all external fact-checking APIs used by this system.</p>
+</div>
+
+<!-- ─── API Cards Grid ─────────────────────────────────────────────────────── -->
+<div class="api-dashboard-grid">
+
+    <!-- ── GNews Card ── -->
+    {% set gn = statuses.get('gnews', {}) %}
+    <div class="api-dash-card {% if gn.configured and gn.status == 'OK' %}api-ok{% elif gn.configured %}api-error{% else %}api-unconfigured{% endif %}">
+        <div class="api-dash-header">
+            <div class="api-dash-icon">📰</div>
+            <div>
+                <div class="api-dash-name">GNews API</div>
+                <div class="api-dash-role">Primary news source · gnews.io</div>
+            </div>
+            <div class="api-dash-badge">
+                {% if gn.configured and gn.status == 'OK' %}
+                    <span class="badge badge-ok">● Connected</span>
+                {% elif gn.configured %}
+                    <span class="badge badge-error">✘ Error</span>
+                {% else %}
+                    <span class="badge badge-warn">○ Not Configured</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="api-dash-status">{{ gn.status }}</div>
+        <div class="api-dash-info">
+            <div class="api-info-row"><span class="api-info-label">Env Variable</span><code>GNEWS_API_KEY</code></div>
+            <div class="api-info-row"><span class="api-info-label">Free Tier</span><span>100 req/day · 10 articles/req</span></div>
+            <div class="api-info-row"><span class="api-info-label">Get Key</span><a href="https://gnews.io" target="_blank" rel="noopener" class="api-link">gnews.io →</a></div>
+        </div>
+    </div>
+
+    <!-- ── Google Fact Check Card ── -->
+    {% set gfc = statuses.get('google_factcheck', {}) %}
+    <div class="api-dash-card {% if gfc.configured and gfc.status == 'OK' %}api-ok{% elif gfc.configured %}api-error{% else %}api-unconfigured{% endif %}">
+        <div class="api-dash-header">
+            <div class="api-dash-icon">✅</div>
+            <div>
+                <div class="api-dash-name">Google Fact Check Tools</div>
+                <div class="api-dash-role">Fact-checking · factchecktools.googleapis.com</div>
+            </div>
+            <div class="api-dash-badge">
+                {% if gfc.configured and gfc.status == 'OK' %}
+                    <span class="badge badge-ok">● Connected</span>
+                {% elif gfc.configured %}
+                    <span class="badge badge-error">✘ Error</span>
+                {% else %}
+                    <span class="badge badge-warn">○ Not Configured</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="api-dash-status">{{ gfc.status }}</div>
+        <div class="api-dash-info">
+            <div class="api-info-row"><span class="api-info-label">Env Variable</span><code>GOOGLE_FACTCHECK_API_KEY</code></div>
+            <div class="api-info-row"><span class="api-info-label">Free Tier</span><span>1000 req/day — completely free</span></div>
+            <div class="api-info-row"><span class="api-info-label">Get Key</span><a href="https://console.cloud.google.com" target="_blank" rel="noopener" class="api-link">Google Cloud Console →</a></div>
+        </div>
+    </div>
+
+    <!-- ── NewsAPI.org Card ── -->
+    {% set na = statuses.get('newsapi', {}) %}
+    <div class="api-dash-card {% if na.configured and na.status == 'OK' %}api-ok{% elif na.configured %}api-error{% else %}api-unconfigured{% endif %}">
+        <div class="api-dash-header">
+            <div class="api-dash-icon">🗞️</div>
+            <div>
+                <div class="api-dash-name">NewsAPI.org</div>
+                <div class="api-dash-role">Fallback news source (optional) · newsapi.org</div>
+            </div>
+            <div class="api-dash-badge">
+                {% if na.configured and na.status == 'OK' %}
+                    <span class="badge badge-ok">● Connected</span>
+                {% elif na.configured %}
+                    <span class="badge badge-error">✘ Error</span>
+                {% else %}
+                    <span class="badge badge-warn">○ Optional</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="api-dash-status">{{ na.status }}</div>
+        <div class="api-dash-info">
+            <div class="api-info-row"><span class="api-info-label">Env Variable</span><code>NEWS_API_KEY</code></div>
+            <div class="api-info-row"><span class="api-info-label">Free Tier</span><span>100 req/day · 30-day article history</span></div>
+            <div class="api-info-row"><span class="api-info-label">Get Key</span><a href="https://newsapi.org/register" target="_blank" rel="noopener" class="api-link">newsapi.org →</a></div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ─── Pipeline Explanation ─────────────────────────────────────────────────── -->
+<div class="card" style="text-align:left; margin-top:0;">
+    <div class="card-title">🔄 How the Fact-Checking Pipeline Works</div>
+    <div class="pipeline-steps">
+
+        <div class="pipeline-step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+                <div class="step-title">Entity & Claim Extraction</div>
+                <div class="step-desc">
+                    The <strong>ClaimExtractor</strong> parses the news text using NLTK NER to find:
+                    People, Locations, Organizations, Roles, Dates and Numbers.
+                    It then generates up to 5 targeted search queries ranked from most-specific to most-general.
+                </div>
+                <div class="step-code">
+                    <code>ClaimExtractor.extract_entities(text) → persons, locations, orgs, roles</code><br>
+                    <code>ClaimExtractor.generate_search_queries(text) → ["Modi Prime Minister India", ...]</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="pipeline-step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+                <div class="step-title">GNews API — Live News Retrieval</div>
+                <div class="step-desc">
+                    Each query is sent to <strong>GNews</strong> (primary) or <strong>NewsAPI.org</strong> (fallback).
+                    Up to 5 articles per query, de-duplicated by URL.
+                    Article titles are then scored for supporting/contradicting mentions.
+                </div>
+                <div class="step-code">
+                    <code>GET https://gnews.io/api/v4/search?q={query}&lang=en&max=5&apikey=KEY</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="pipeline-step">
+            <div class="step-num">3</div>
+            <div class="step-body">
+                <div class="step-title">Google Fact Check Tools API</div>
+                <div class="step-desc">
+                    Queries <strong>Google's Fact Check database</strong> — covers hundreds of global
+                    fact-checking publishers (Snopes, PolitiFact, AFP, FactCheck.org, etc.).
+                    Returns claim text, verdict rating, publisher, and source URL.
+                </div>
+                <div class="step-code">
+                    <code>GET https://factchecktools.googleapis.com/v1alpha1/claims:search?query={query}&key=KEY</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="pipeline-step">
+            <div class="step-num">4</div>
+            <div class="step-body">
+                <div class="step-title">Evidence Analysis → Verdict</div>
+                <div class="step-desc">
+                    The <strong>VerificationEngine</strong> classifies each fact-check verdict using keyword buckets
+                    (TRUE / FALSE / MIXED), applies date-aware filtering for "current status" claims,
+                    and scores news articles for entity match + negation patterns.
+                </div>
+                <div class="step-code">
+                    <code>VERIFIED TRUE | VERIFIED FALSE | CONFLICTING | UNVERIFIED</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="pipeline-step">
+            <div class="step-num">5</div>
+            <div class="step-body">
+                <div class="step-title">Safe Failure Rules</div>
+                <div class="step-desc">
+                    <strong>No API failure ever produces a FAKE verdict.</strong>
+                    If APIs are not configured, rate-limited, or return no results,
+                    the system returns <em>UNVERIFIED</em> — not FAKE.
+                    The ML model and API verification are always shown separately.
+                </div>
+                <div class="step-code">
+                    <code>API failure ≠ FAKE &nbsp;|&nbsp; No results ≠ FAKE &nbsp;|&nbsp; ML FAKE ≠ Final FAKE</code>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ─── REST API Reference ─────────────────────────────────────────────────── -->
+<div class="card" style="text-align:left;">
+    <div class="card-title">📡 REST API Reference</div>
+
+    <div class="endpoint-block">
+        <div class="endpoint-header">
+            <span class="method-badge method-post">POST</span>
+            <code class="endpoint-path">/api/predict</code>
+            <span class="endpoint-desc">Full pipeline — ML + fact-checking</span>
+        </div>
+        <div class="endpoint-body">
+            <div class="code-block">
+<pre><span class="code-comment"># Request</span>
+curl -X POST http://127.0.0.1:8080/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{"text": "your news article text here"}'
+
+<span class="code-comment"># Response (JSON)</span>
+{
+  "prediction":          "REAL",
+  "confidence":          94.3,
+  "verification_status": "VERIFIED TRUE",
+  "final_result":        "VERIFIED TRUE",
+  "evidence_strength":   75,
+  "explanation":         "Independent fact-checkers confirmed this claim.",
+  "fact_checks":         [ { "claim": "...", "verdict": "True", ... } ],
+  "news_articles":       [ { "title": "...", "publisher": "...", ... } ],
+  "entities":            { "persons": ["..."], "locations": [...] }
+}</pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="endpoint-block" style="margin-top:20px;">
+        <div class="endpoint-header">
+            <span class="method-badge method-post">POST</span>
+            <code class="endpoint-path">/api/fact-check</code>
+            <span class="endpoint-desc">Fact-checking only — no ML model required</span>
+        </div>
+        <div class="endpoint-body">
+            <div class="code-block">
+<pre><span class="code-comment"># Request</span>
+curl -X POST http://127.0.0.1:8080/api/fact-check \
+  -H "Content-Type: application/json" \
+  -d '{"text": "vaccines cause autism"}'
+
+<span class="code-comment"># Response (JSON)</span>
+{
+  "query":               "vaccines cause autism",
+  "verification_status": "VERIFIED FALSE",
+  "evidence_strength":   85,
+  "explanation":         "Reliable fact-checking evidence directly contradicts this claim.",
+  "why_result":          ["2 fact-check source(s) contradict this claim:", "..."],
+  "fact_checks":         [ { "verdict": "False", "publisher": "Snopes", ... } ],
+  "news_articles":       [ { "title": "...", "url": "..." } ],
+  "entities":            { "category": "health" }
+}</pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="endpoint-block" style="margin-top:20px;">
+        <div class="endpoint-header">
+            <span class="method-badge method-get">GET</span>
+            <code class="endpoint-path">/api-status</code>
+            <span class="endpoint-desc">This page — live API connectivity check</span>
+        </div>
+    </div>
+
+</div>
+
+<!-- ─── Setup Guide ─────────────────────────────────────────────────────────── -->
+<div class="card" style="text-align:left;">
+    <div class="card-title">⚙️ Quick Setup Guide</div>
+
+    <div class="setup-steps">
+
+        <div class="setup-step">
+            <div class="setup-step-title">1. Edit your <code>.env</code> file in the project root</div>
+            <div class="code-block">
+<pre><span class="code-comment"># .env — add your real keys here</span>
+GNEWS_API_KEY=<span style="color:#f97316;">your_gnews_key_here</span>
+GOOGLE_FACTCHECK_API_KEY=<span style="color:#f97316;">your_google_key_here</span>
+NEWS_API_KEY=<span style="color:#6b7280;">(optional fallback)</span></pre>
+            </div>
+        </div>
+
+        <div class="setup-step">
+            <div class="setup-step-title">2. Test your API connections</div>
+            <div class="code-block">
+<pre>python utils/api_tester.py</pre>
+            </div>
+        </div>
+
+        <div class="setup-step">
+            <div class="setup-step-title">3. Restart the Flask app</div>
+            <div class="code-block">
+<pre>python app.py</pre>
+            </div>
+        </div>
+
+        <div class="setup-step">
+            <div class="setup-step-title">4. Refresh this page to see updated status</div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ─── Back Button ─────────────────────────────────────────────────────────── -->
+<div style="text-align:center; margin-top:10px; margin-bottom:30px;">
+    <a href="{{ url_for('home') }}" class="btn btn-primary">← Back to Analyser</a>
+</div>
+
+{% endblock %}

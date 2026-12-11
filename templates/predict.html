@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Fake News Detector{% endblock %}
+
+{% block content %}
+
+<div class="container py-4" style="max-width: 760px;">
+    
+    <!-- Title -->
+    <div class="text-center mb-4 fade-in-up">
+        <h1 class="display-4 text-dark mb-3" style="font-weight: 800; letter-spacing: -1px;">
+            Fake News Detector
+        </h1>
+    </div>
+
+    <!-- Error Alert -->
+    {% if error %}
+    <div class="alert alert-danger rounded-4 mb-4 text-center fade-in-up shadow-sm" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-2"></i>{{ error }}
+    </div>
+    {% endif %}
+
+    <!-- Minimal Form Card -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 bg-white fade-in-up">
+        <form action="{{ url_for('predict_result') }}" method="POST" id="predictForm">
+            
+            <!-- Large Text Box -->
+            <div class="mb-3">
+                <textarea 
+                    name="news_text" 
+                    id="newsText" 
+                    class="form-control border-1 p-3 fs-5 rounded-3" 
+                    rows="9" 
+                    placeholder="Paste the news article or text here..." 
+                    required 
+                    style="resize: vertical; min-height: 240px; line-height: 1.6; border-color: #cbd5e1;"
+                >{{ news_text if news_text else '' }}</textarea>
+            </div>
+
+            <!-- Buttons: Analyze News & Optional Clear -->
+            <div class="d-flex flex-column flex-sm-row gap-2">
+                <button type="submit" class="btn btn-primary btn-lg flex-grow-1 py-3 rounded-pill fw-bold fs-5 shadow-sm" id="analyzeBtn">
+                    Analyze News
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-lg py-3 px-4 rounded-pill fw-semibold fs-5" id="clearBtn" onclick="document.getElementById('newsText').value=''; document.getElementById('newsText').focus();">
+                    Clear
+                </button>
+            </div>
+
+        </form>
+    </div>
+
+</div>
+
+{% endblock %}
